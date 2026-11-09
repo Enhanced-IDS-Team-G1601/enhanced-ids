@@ -23,3 +23,43 @@ venv/
 
 # Generated results
 results/
+
+# Dataset archives
+Datasets.zip
+*.zip
+
+# Large prepared and normalized datasets
+*.npz
+
+# Model checkpoints and saved models
+saved_models/
+
+# Temporary databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Temporary Office files
+~$*
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Generated model outputs (any nested folder)
+**/saved_models/
+**/evaluation_results/
+**/training_results/
+**/prepared_data/
+**/normalized_data/
+
+# Python cache
+**/__pycache__/
+
+# Serialized trained models
+*.pkl
