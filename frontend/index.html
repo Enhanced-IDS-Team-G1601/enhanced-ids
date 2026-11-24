@@ -19,9 +19,26 @@
     
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/frontend/css/style.css">
+    <link rel="stylesheet" href="/frontend/css/explainability.css">
+    <link rel="stylesheet" href="/frontend/css/loafo.css">
 </head>
 <body>
-    <div class="app-container">
+    <div id="auth-overlay" style="position:fixed;inset:0;z-index:9999;background:#080d18;display:flex;align-items:center;justify-content:center;padding:24px;">
+        <form id="auth-form" onsubmit="signIn(event)" style="width:min(420px,100%);padding:28px;border:1px solid #20324a;border-radius:16px;background:#111a2a;color:#eef4ff;">
+            <h2 style="margin:0 0 8px;">Sign in to XAI-IDS</h2>
+            <p class="text-muted" style="margin:0 0 20px;">Choose your access role and enter its password.</p>
+            <label for="auth-role">Role</label>
+            <select id="auth-role" class="form-control" style="width:100%;margin:8px 0 16px;">
+                <option value="user">User</option>
+                <option value="admin">Administrator</option>
+            </select>
+            <label for="auth-password">Password</label>
+            <input id="auth-password" class="form-control" type="password" autocomplete="current-password" required style="width:100%;margin:8px 0 16px;">
+            <button class="btn btn-primary btn-full" type="submit" id="auth-submit">Sign In</button>
+            <p id="auth-error" class="text-red" role="alert" style="margin:12px 0 0;"></p>
+        </form>
+    </div>
+    <div class="app-container" id="app-root" style="display:none;">
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
             <div class="brand">
@@ -31,22 +48,40 @@
             </div>
             
             <nav class="nav-menu">
-                <button class="nav-btn active" id="tab-dashboard-btn" onclick="switchTab('dashboard')">
-                    <i class="fa-solid fa-chart-line"></i>
-                    <span>Dashboard</span>
-                </button>
-                <button class="nav-btn" id="tab-sniffer-btn" onclick="switchTab('sniffer')">
-                    <i class="fa-solid fa-satellite-dish"></i>
-                    <span>Traffic Sniffer</span>
-                </button>
-                <button class="nav-btn" id="tab-manual-btn" onclick="switchTab('manual')">
-                    <i class="fa-solid fa-magnifying-glass-chart"></i>
-                    <span>Manual Analyzer</span>
-                </button>
-                <button class="nav-btn" id="tab-model-btn" onclick="switchTab('model')">
-                    <i class="fa-solid fa-microchip"></i>
-                    <span>Model Insights</span>
-                </button>
+                <section class="nav-section" aria-labelledby="workspace-nav-heading">
+                    <h2 class="nav-section-title" id="workspace-nav-heading">Workspace</h2>
+                    <button class="nav-btn active" id="tab-dashboard-btn" onclick="switchTab('dashboard')">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>Dashboard</span>
+                    </button>
+                    <button class="nav-btn" id="tab-sniffer-btn" onclick="switchTab('sniffer')">
+                        <i class="fa-solid fa-satellite-dish"></i>
+                        <span>Traffic Sniffer</span>
+                    </button>
+                    <button class="nav-btn" id="tab-manual-btn" onclick="switchTab('manual')">
+                        <i class="fa-solid fa-magnifying-glass-chart"></i>
+                        <span>Manual Analyzer</span>
+                    </button>
+                </section>
+                <section class="nav-section" aria-labelledby="security-analytics-nav-heading">
+                    <h2 class="nav-section-title" id="security-analytics-nav-heading">Security Analytics</h2>
+                    <button class="nav-btn" id="tab-model-btn" onclick="switchTab('model')">
+                        <i class="fa-solid fa-microchip"></i>
+                        <span>Model Evaluation</span>
+                    </button>
+                    <button class="nav-btn" id="tab-robustness-btn" data-admin-only="true" onclick="switchTab('robustness')">
+                        <i class="fa-solid fa-shield-virus"></i>
+                        <span>Adversarial Tests</span>
+                    </button>
+                    <button class="nav-btn" id="tab-unseen-btn" data-admin-only="true" onclick="switchTab('unseen')">
+                        <i class="fa-solid fa-user-secret"></i>
+                        <span>Unseen Attack Evaluation</span>
+                    </button>
+                    <button class="nav-btn" id="tab-explainability-btn" data-admin-only="true" onclick="switchTab('explainability')">
+                        <i class="fa-solid fa-magnifying-glass-chart"></i>
+                        <span>Model Explainability</span>
+                    </button>
+                </section>
             </nav>
             
             <div class="sidebar-status-panel">
@@ -66,6 +101,8 @@
             <header class="top-header">
                 <h1 id="page-title">Security Dashboard</h1>
                 <div class="header-actions">
+                    <span id="role-badge" class="badge bg-inactive"></span>
+                    <button class="clear-btn" onclick="signOut()">Sign out</button>
                     <span id="sniffer-badge" class="badge bg-inactive">
                         <span class="pulse-dot"></span>
                         <span class="badge-text">Sniffer Inactive</span>
@@ -119,66 +156,57 @@
                     </section>
                     
                     <div class="dashboard-grid">
-                        <!-- Left Pane: Threat Overview & Traffic Chart Horizontal Scroll Row -->
-                        <div class="dash-left">
-                            <!-- Threat Index Card -->
-                            <div class="card padding-lg relative overflow-hidden dash-card">
-                                <div class="card-header">
-                                    <h2>Live Threat Level Indicator</h2>
-                                </div>
-                                <div class="threat-indicator-container">
-                                    <div class="threat-progress-track">
-                                        <div class="threat-progress-bar" id="threat-bar" style="width: 0%"></div>
-                                    </div>
-                                    <div class="threat-meta">
-                                        <span class="threat-level-text" id="threat-text">CLEAN</span>
-                                        <span class="threat-percentage" id="threat-percentage">0%</span>
-                                    </div>
-                                </div>
+                        <div class="card padding-lg relative dash-card threat-card">
+                            <div class="card-header">
+                                <h2>Live Threat Level Indicator</h2>
                             </div>
-                            
-                            <!-- XAI Research & Methodology Info Card -->
-                            <div class="card padding-lg relative overflow-hidden academic-info-card dash-card">
-                                <div class="card-header">
-                                    <h2><i class="fa-solid fa-graduation-cap"></i> Explainable AI (XAI) Framework</h2>
+                            <div class="threat-indicator-container">
+                                <div class="threat-progress-track">
+                                    <div class="threat-progress-bar" id="threat-bar" style="width: 0%"></div>
                                 </div>
-                                <div class="academic-info-body">
-                                    <p>
-                                        This system implements a <strong>Random Forest Classifier</strong> trained on the <strong>CICIDS2017</strong> benchmark dataset. To resolve the black-box nature of machine learning, we integrate <strong>SHAP (SHapley Additive Explanations)</strong>.
-                                    </p>
-                                    <div class="academic-bullet-grid">
-                                        <div class="bullet-item"><i class="fa-solid fa-gamepad"></i> <span><strong>Game Theory:</strong> Uses Shapley values to fairly distribute feature influence on the model outcome.</span></div>
-                                        <div class="bullet-item"><i class="fa-solid fa-scale-balanced"></i> <span><strong>Additive Attribution:</strong> Quantifies how much each packet metric pushes the classification towards or away from a threat.</span></div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Traffic Volume Chart -->
-                            <div class="card padding-lg h-chart dash-card">
-                                <div class="card-header">
-                                    <h2>Recent Traffic Analysis</h2>
-                                    <span class="card-subtitle">Real-time packet arrival distribution</span>
-                                </div>
-                                <div class="chart-scroll-container">
-                                    <div class="chart-container">
-                                        <canvas id="trafficVolumeChart"></canvas>
-                                    </div>
+                                <div class="threat-meta">
+                                    <span class="threat-level-text" id="threat-text">CLEAN</span>
+                                    <span class="threat-percentage" id="threat-percentage">0%</span>
                                 </div>
                             </div>
                         </div>
-                        
-                        <!-- Right Pane: Active Alerts Feed -->
-                        <div class="dash-right">
-                            <div class="card padding-lg h-full flex-col">
-                                <div class="card-header border-bottom">
-                                    <h2>Recent Security Alerts</h2>
-                                    <button class="clear-btn" onclick="clearAlerts()"><i class="fa-solid fa-trash-can"></i> Clear</button>
+
+                        <div class="card padding-lg relative academic-info-card dash-card framework-card" data-admin-only="true">
+                            <div class="card-header">
+                                <h2><i class="fa-solid fa-graduation-cap"></i> Explainable AI (XAI) Framework</h2>
+                            </div>
+                            <div class="academic-info-body">
+                                <p>
+                                    This system implements a <strong>Random Forest Classifier</strong> trained on the <strong>CICIDS2017</strong> benchmark dataset. To resolve the black-box nature of machine learning, we integrate <strong>SHAP (SHapley Additive Explanations)</strong>.
+                                </p>
+                                <div class="academic-bullet-grid">
+                                    <div class="bullet-item"><i class="fa-solid fa-gamepad"></i> <span><strong>Game Theory:</strong> Uses Shapley values to fairly distribute feature influence on the model outcome.</span></div>
+                                    <div class="bullet-item"><i class="fa-solid fa-scale-balanced"></i> <span><strong>Additive Attribution:</strong> Quantifies how much each packet metric pushes the classification towards or away from a threat.</span></div>
                                 </div>
-                                <div class="alerts-feed flex-grow" id="alerts-feed">
-                                    <div class="empty-state">
-                                        <i class="fa-solid fa-check-shield text-green"></i>
-                                        <p>No threats detected. System secure.</p>
-                                    </div>
+                            </div>
+                        </div>
+
+                        <div class="card padding-lg flex-col dash-card alerts-card">
+                            <div class="card-header border-bottom">
+                                <h2>Recent Security Alerts</h2>
+                                <button class="clear-btn" onclick="clearAlerts()"><i class="fa-solid fa-trash-can"></i> Clear</button>
+                            </div>
+                            <div class="alerts-feed" id="alerts-feed">
+                                <div class="empty-state">
+                                    <i class="fa-solid fa-check-shield text-green"></i>
+                                    <p>No threats detected. System secure.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card padding-lg h-chart dash-card traffic-card">
+                            <div class="card-header">
+                                <h2>Recent Traffic Analysis</h2>
+                                <span class="card-subtitle">Real-time packet arrival distribution</span>
+                            </div>
+                            <div class="chart-scroll-container">
+                                <div class="chart-container">
+                                    <canvas id="trafficVolumeChart"></canvas>
                                 </div>
                             </div>
                         </div>
@@ -194,7 +222,7 @@
                         <button class="btn btn-success" id="btn-export-csv" onclick="exportTrafficCSV()">
                             <i class="fa-solid fa-file-csv"></i> Export CSV
                         </button>
-                        <div class="switch-container">
+                        <div class="switch-container" data-admin-only="true">
                             <label class="switch">
                                 <input type="checkbox" id="chk-simulate-attacks" onchange="toggleSimulatedAttacks(this.checked)" checked>
                                 <span class="slider-toggle round"></span>
@@ -247,6 +275,15 @@
                 
                 <!-- 3. MANUAL ANALYZER VIEW -->
                 <div class="tab-view" id="tab-manual">
+                    <div class="card padding-lg margin-bottom-lg">
+                        <div class="card-header"><h2>Upload Flow CSV</h2></div>
+                        <p class="text-muted">Upload a CSV with the IDS feature columns. Flow Duration and Flow IAT values must use CICIDS2017 microseconds. The Label column, if present, is ignored. Maximum 5 MB and 5,000 flows.</p>
+                        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                            <input id="traffic-csv-file" type="file" accept=".csv,text/csv" class="form-control">
+                            <button class="btn btn-primary" onclick="uploadTrafficCSV()" type="button">Upload and Detect</button>
+                        </div>
+                        <div id="csv-results" style="margin-top:14px;"></div>
+                    </div>
                     <div class="analyzer-grid">
                         <!-- Input Card -->
                         <div class="card padding-lg">
@@ -261,11 +298,13 @@
                                         <option value="portscan">Port Scan reconnaissance</option>
                                         <option value="ssh">SSH brute force intrusion</option>
                                         <option value="web">Web SQLi exploitation</option>
+                                        <option value="custom">Custom flow (edited)</option>
                                     </select>
                                 </div>
                             </div>
                             
-                            <form id="manual-analysis-form" onsubmit="runManualAnalysis(event)" class="form-grid margin-top-md">
+                            <p class="text-muted">Manual Analyzer time fields use seconds and are converted automatically. CSV uploads use microseconds.</p>
+                            <form id="manual-analysis-form" oninput="markManualPresetCustom()" onsubmit="runManualAnalysis(event)" class="form-grid margin-top-md">
                                 <div class="form-group">
                                     <label for="m-port">Destination Port</label>
                                     <input type="number" id="m-port" name="Destination Port" class="form-control" value="443" required>
@@ -364,28 +403,86 @@
                     </div>
                 </div>
                 
-                <!-- 4. MODEL PERFORMANCE VIEW -->
+                <!-- 4. MODEL EVALUATION VIEW -->
                 <div class="tab-view" id="tab-model">
-                    <div class="model-training-card card padding-lg margin-bottom-lg">
-                        <div class="training-info">
-                            <h2>IDS Model Status</h2>
-                            <p class="text-muted">The system utilizes a Random Forest classifier. You can retrain the model on the CICIDS2017 dataset at any time to generate fresh diagnostics and SHAP background metrics.</p>
-                        </div>
-                        <button class="btn btn-primary" id="btn-train-model" onclick="trainModel()">
-                            <i class="fa-solid fa-gears animate-spin-hover"></i> Retrain Random Forest
-                        </button>
+                    <div class="card padding-lg model-unseen-card">
+                        <div class="card-header"><h2>Saved Unseen-Attack Results</h2></div>
+                        <div id="model-loafo-results" aria-live="polite"><p class="text-muted">Loading saved unseen-attack results…</p></div>
                     </div>
-                    
-                    <div class="model-dashboard-grid" id="model-dashboard-panel">
-                        <!-- Model metrics will render here -->
-                        <div class="card padding-lg text-center" style="grid-column: span 12;">
-                            <div class="empty-state">
-                                <i class="fa-solid fa-brain"></i>
-                                <h3>Load Metrics</h3>
-                                <p>Make sure the model is trained. Loading diagnostic reports...</p>
+                </div>
+
+                <div class="tab-view explainability-page" id="tab-explainability" data-admin-only="true">
+                    <section class="explain-hero card padding-lg">
+                        <div class="explain-hero-copy">
+                            <span class="explain-eyebrow">MODEL INTERPRETATION · RANDOM FOREST</span>
+                            <h2>Understand each prediction</h2>
+                            <p>Explore global feature importance, then inspect signed SHAP contributions and feature ablation for a flow analyzed in Manual Analyzer.</p>
+                            <p class="explain-scope-note">SHAP explains Random Forest outputs only. Isolation Forest anomaly scores are not explained here.</p>
+                        </div>
+                        <div class="explain-hero-action">
+                            <button class="btn btn-primary" id="btn-global-shap" onclick="loadGlobalShap()">Calculate SHAP Feature Importance</button>
+                            <span id="global-shap-status" class="explain-status" role="status" aria-live="polite">Global importance has not been calculated yet.</span>
+                        </div>
+                    </section>
+
+                    <section class="explain-card card padding-lg" aria-labelledby="global-shap-heading">
+                        <div class="explain-section-heading">
+                            <div><span class="explain-eyebrow">GLOBAL VIEW</span><h3 id="global-shap-heading">Top 10 influential features</h3></div>
+                            <span class="explain-model-tag">Random Forest</span>
+                        </div>
+                        <p class="explain-intro">Global importance ranks how strongly features influence Random Forest outputs across the backend sample. Bars show the actual mean absolute SHAP values returned by the backend. These are magnitudes, so direction is not available in this global response.</p>
+                        <div id="global-shap-results" class="explain-results" aria-live="polite">
+                            <div class="explain-empty"><strong>Calculate global importance</strong><span>The top 10 features and their returned SHAP values will appear here.</span></div>
+                        </div>
+                    </section>
+
+                    <section class="explain-card card padding-lg" aria-labelledby="local-shap-heading">
+                        <div class="explain-section-heading explain-local-heading">
+                            <div><span class="explain-eyebrow">LOCAL VIEW</span><h3 id="local-shap-heading">Explain a selected flow</h3><p class="explain-intro">Run a flow through Manual Analyzer to populate its predicted class, confidence, signed contributions, and feature ablation comparison.</p></div>
+                            <button class="btn btn-secondary" onclick="switchTab('manual')">Open Manual Analyzer</button>
+                        </div>
+                        <div id="local-shap-status" class="explain-status explain-local-status" role="status" aria-live="polite">No flow has been analyzed yet. Open Manual Analyzer and classify a flow first.</div>
+                        <div id="local-shap-results" class="explain-results">
+                            <div class="explain-empty"><strong>Analyze a flow first</strong><span>After Manual Analyzer completes, return here to review the Random Forest explanation.</span></div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="tab-view" id="tab-robustness" data-admin-only="true">
+                    <div class="card padding-lg">
+                        <div class="card-header"><h2>Offline Adversarial Evasion Evaluation</h2></div>
+                        <p class="text-muted">Tests CICIDS-2017 malicious evaluation rows after bounded feature changes toward benign training medians. Results are a feature-space experiment; they do not prove packet-level exploitability.</p>
+                        <label for="robustness-samples">Maximum samples per attack family</label>
+                        <input id="robustness-samples" type="number" min="1" max="25" value="10" class="form-control" style="max-width:160px;margin:8px 0 14px;">
+                        <button class="btn btn-primary" id="btn-run-robustness" onclick="runAdversarialEvaluation()">Run Offline Evaluation</button>
+                        <div id="robustness-results" style="margin-top:18px;"></div>
+                    </div>
+                </div>
+
+                <div class="tab-view loafo-page" id="tab-unseen" data-admin-only="true">
+                    <header class="unseen-page-heading"><h2>Unseen Attack Evaluation</h2></header>
+                    <div class="unseen-test-grid">
+                        <section class="card unseen-test-card" aria-labelledby="builtin-test-heading">
+                            <div class="unseen-card-heading"><span class="unseen-step">01</span><div><h3 id="builtin-test-heading">Built-in Dataset Testing</h3><p>Test attack families held out from training.</p></div></div>
+                            <div class="unseen-form-grid">
+                                <label for="loafo-dataset">Dataset<select id="loafo-dataset" class="form-control"><option value="CICIDS2017">CICIDS2017</option><option value="NSL-KDD">NSL-KDD</option></select></label>
+                                <label for="loafo-limit">Samples per attack family<select id="loafo-limit" class="form-control"><option value="100">100</option><option value="500" selected>500</option><option value="1000">1,000</option></select></label>
                             </div>
-                        </div>
+                            <button class="btn btn-primary" id="btn-run-loafo" onclick="runLoafoEvaluation()">Test Unseen Attacks</button>
+                        </section>
+                        <section class="card unseen-test-card unseen-upload-card" aria-labelledby="upload-test-heading">
+                            <div class="unseen-card-heading"><h3 id="upload-test-heading">Upload Your Own Dataset</h3></div>
+                            <div class="unseen-file-picker"><label class="unseen-file-choose" for="loafo-upload-file">Choose CSV File</label><span id="loafo-upload-filename" class="unseen-file-name" aria-live="polite"></span><input id="loafo-upload-file" type="file" accept=".csv,text/csv" aria-describedby="loafo-upload-validation"></div>
+                            <p id="loafo-upload-validation" class="unseen-upload-validation" role="status" aria-live="polite" hidden></p>
+                            <button class="btn btn-primary" id="btn-upload-loafo" onclick="uploadLoafoEvaluation()" disabled>Test Uploaded Data</button>
+                        </section>
                     </div>
+                    <div id="loafo-run-status" class="unseen-status" role="status" aria-live="polite" hidden></div>
+                    <div id="loafo-results" class="unseen-results" aria-live="polite"></div>
+                    <details class="loafo-disclosure loafo-saved unseen-history">
+                        <summary>Previous Experiments</summary>
+                        <div class="loafo-disclosure-body"><div id="loafo-history-summary"><p class="text-muted">Open this section to load saved experiments.</p></div></div>
+                    </details>
                 </div>
 
             </div>
