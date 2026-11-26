@@ -1,102 +1,71 @@
-# Explainable AI-Based Intrusion Detection System for Network Security
+# XAI-IDS
 
-A network intrusion detection system (IDS) that classifies network flows as benign or one of several attack types, and explains *why* it made each prediction using **SHAP** (SHapley Additive exPlanations). The goal is to make a machine-learning-based IDS more transparent and trustworthy for a security analyst, rather than leaving it as an unexplainable black box.
+A local, browser-based intrusion detection research prototype. A FastAPI service evaluates network-flow features with a Random Forest classifier and an Isolation Forest anomaly detector. The dashboard supports flow analysis, traffic monitoring, SHAP explanations for Random Forest predictions, and held-out attack-family experiments.
 
-The system ships as a self-contained web app: a **FastAPI** backend that trains and serves a Random Forest classifier, and a browser dashboard for live traffic monitoring, manual flow analysis, and visual SHAP explanations.
+Random Forest classifies known traffic labels. Isolation Forest flags unusual traffic; an anomaly is not confirmation of an attack. The models use scikit-learn on the CPU; GPU acceleration is not configured.
 
 ## Features
 
-- **Random Forest classifier** trained to distinguish `BENIGN` traffic from six attack classes: `DoS Hulk`, `DDoS`, `PortScan`, `FTP-Patator`, `SSH-Patator`, and `Web Attack`.
-- **SHAP-based explainability** — every prediction is accompanied by a per-feature contribution breakdown (`TreeExplainer`) showing which flow features pushed the decision toward or away from a given class.
-- **Automated security recommendations** — each detected attack type is paired with concrete mitigation steps (e.g. rate limiting, WAF rules, Fail2Ban, upstream scrubbing).
-- **Live traffic dashboard** — captures and classifies network flows in real time.
-  - Uses [Scapy](https://scapy.net/) to sniff live packets when available and run with the right permissions.
-  - Falls back to a built-in traffic simulator (with injected attack patterns) when live packet capture isn't available, so the dashboard is always demoable.
-- **Manual flow analyzer** — enter (or load a preset) set of flow statistics and get an instant classification with SHAP explanation.
-- **Model training/metrics endpoint** — retrain the model and inspect accuracy, precision, recall, F1, per-class metrics, and feature importances from the UI.
+- User and Administrator roles with protected backend routes.
+- Single-flow and CSV analysis, traffic simulator, and optional Scapy capture.
+- Administrator tools for model metrics, explainability, robustness checks, and unseen-family evaluation.
+- Leave-One-Attack-Family-Out (LOAFO) experiments for CICIDS2017 and NSL-KDD, plus labeled CSV evaluation.
 
-## Tech stack
+## Requirements
 
-| Layer | Technology |
-|---|---|
-| Backend | Python, FastAPI, Uvicorn |
-| ML | scikit-learn (Random Forest), SHAP |
-| Packet capture | Scapy (with simulated fallback) |
-| Frontend | HTML / CSS / vanilla JavaScript, Chart.js |
-| Data | pandas, NumPy, joblib |
+- CPython 3.12 (see `.python-version`).
+- Windows, macOS, or Linux. Live packet capture depends on Scapy and operating-system permissions; the simulator is available as a fallback.
 
-## Project structure
+## Run the dashboard
 
-```
-.
-├── backend/
-│   ├── main.py                  # FastAPI app and API routes
-│   ├── data_handler.py          # Dataset loading/generation, preprocessing, train/test split
-│   ├── model_handler.py         # Random Forest training, persistence, prediction
-│   ├── xai_handler.py           # SHAP explainer and per-prediction explanations
-│   ├── sniff_handler.py         # Live packet sniffing (Scapy) with simulator fallback
-│   └── recommendation_engine.py # Attack-type -> mitigation recommendations
-├── frontend/
-│   ├── index.html               # Dashboard UI
-│   ├── css/style.css
-│   └── js/app.js                # Dashboard logic, charts, manual analyzer
-├── data/                        # Trained model, scaler, label encoder, sample dataset
-├── run.py                       # One-command setup + train + serve script
-└── requirements.txt
+From the project root, create local credentials and start the app:
+
+```powershell
+python .\scripts\init_secrets.py
+python .\run.py
 ```
 
-## Dataset
+Open <http://127.0.0.1:8000>. The launcher creates or reuses `.venv-stable`, installs `requirements.txt`, and starts the server. It does not train or replace saved models at startup. Keep `.env` private; `.env.example` documents the available settings.
 
-The features used (`Destination Port`, `Flow Duration`, packet length statistics, `Flow Bytes/s`, `Flow IAT`, etc.) are a 20-column subset of the flow-level features popularised by the [CICIDS2017](https://www.unb.ca/cic/datasets/ids-2017.html) intrusion detection dataset.
+For manual setup, create a Python 3.12 environment, install the requirements, initialize `.env`, then start Uvicorn:
 
-The bundled `data/cicids2017_sample.csv` is **synthetically generated** (see `generate_synthetic_data` in `backend/data_handler.py`) — it mimics the statistical shape of CICIDS2017-style traffic for each class rather than containing real captured packets, so the app can train and demo end-to-end without needing to download the multi-gigabyte original dataset. Swap in a real, preprocessed CICIDS2017 (or similar) CSV with the same column names to train on real traffic instead.
-
-## Getting started
-
-### Prerequisites
-
-- Python 3.10+ 
-- On Linux, live packet sniffing with Scapy requires elevated privileges (e.g. `sudo`); without them (or on unsupported platforms) the app automatically falls back to the built-in traffic simulator.
-
-### Quickstart (recommended)
-
-`run.py` creates a virtual environment, installs dependencies, trains the model on first run, and starts the server:
-
-```bash
-python run.py
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python .\scripts\init_secrets.py
+python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Then open **http://127.0.0.1:8000** in your browser.
+## Data
 
-### Manual setup
+The CICIDS2017 loader uses `IDS_DATA_PATH`; by default it looks for `datasets.zip` in the user's Downloads folder. Set the variable in `.env` to a ZIP archive or extracted dataset directory. The model expects the fixed 20 numeric flow features and a `Label` column.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn backend.main:app --reload
+NSL-KDD experiments use `KDDTrain+.txt` and `KDDTest+.txt`. The default location is `Downloads/datasets 2/datasets/NSL-KDD`; override it with `IDS_NSL_KDD_TRAIN_PATH` and `IDS_NSL_KDD_TEST_PATH`.
+
+LOAFO excludes each held-out attack family from that fold's training and threshold calibration. CICIDS2017 and NSL-KDD are processed separately. Research evaluations are CPU-intensive and do not overwrite production model artifacts. Saved LOAFO history and model backups are local generated data.
+
+## Tests
+
+Run the unit and API tests:
+
+```powershell
+python -m unittest discover -s tests -v
 ```
 
-The first `/api/train` call (or the first run without an existing `data/model.joblib`) will train the model automatically.
+The tests use synthetic fixtures and do not require the full CICIDS2017 or NSL-KDD datasets.
 
-## API overview
+## Project layout
 
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/status` | GET | Server/model/sniffer status |
-| `/api/train` | POST | Train the Random Forest model and return metrics |
-| `/api/metrics` | GET | Retrieve the last trained model's metrics |
-| `/api/sniff/start` | POST | Start live capture / simulation |
-| `/api/sniff/stop` | POST | Stop live capture / simulation |
-| `/api/sniff/toggle_attacks` | POST | Toggle simulated attack injection |
-| `/api/sniff/traffic` | GET | Recent flows with live predictions |
-| `/api/analyze` | POST | Classify a single flow + SHAP explanation + recommendations |
+```text
+backend/      FastAPI routes, authentication, model, data, and evaluation logic
+frontend/     HTML, CSS, and JavaScript dashboard
+data/         Sample CSV and saved production model artifacts
+scripts/      Credential setup, project export, and research utilities
+tests/        Unit and API tests
+run.py        Environment setup and local server launcher
+requirements.txt
+.env.example
+```
 
-## Notes
-
-- Model evaluation metrics reported in the UI include a small amount of injected label noise (see `train_ids_model` in `backend/model_handler.py`) so the confusion matrix and per-class scores aren't a trivial 100% — useful for demoing the explainability and metrics views, but worth being aware of if you're citing these numbers as a genuine benchmark.
-- This project is for educational/demo purposes and is not intended as a production-grade IDS.
-
-## License
-
-Released under the [MIT License](LICENSE).
+The project is intended for education and research, not as a production security appliance. See [LICENSE](LICENSE).

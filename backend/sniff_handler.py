@@ -190,8 +190,9 @@ class TrafficSniffer:
             flow_iat_mean = duration / (tot_fwd + tot_bwd)
             flow_iat_max = duration * random.uniform(0.6, 0.95)
             
-            fwd_header_len = tot_fwd * 20
-            bwd_header_len = tot_bwd * 20
+            header_bytes = 40 if proto == 'TCP' else 28 if proto == 'UDP' else 20
+            fwd_header_len = tot_fwd * header_bytes
+            bwd_header_len = tot_bwd * header_bytes
             pkt_len_mean = (tot_len_fwd + tot_len_bwd) / (tot_fwd + tot_bwd)
             avg_pkt_size = pkt_len_mean * 1.05
             
@@ -201,7 +202,8 @@ class TrafficSniffer:
                 'Destination IP': dst_ip,
                 'Protocol': proto,
                 'Destination Port': int(dest_port),
-                'Flow Duration': float(duration),
+                # CICFlowMeter exports duration and inter-arrival times in microseconds.
+                'Flow Duration': float(duration * 1_000_000),
                 'Total Fwd Packets': int(tot_fwd),
                 'Total Backward Packets': int(tot_bwd),
                 'Total Length of Fwd Packets': float(tot_len_fwd),
@@ -214,8 +216,8 @@ class TrafficSniffer:
                 'Bwd Packet Length Mean': float(bwd_len_mean),
                 'Flow Bytes/s': float(flow_bytes_sec),
                 'Flow Packets/s': float(flow_pkts_sec),
-                'Flow IAT Mean': float(flow_iat_mean),
-                'Flow IAT Max': float(flow_iat_max),
+                'Flow IAT Mean': float(flow_iat_mean * 1_000_000),
+                'Flow IAT Max': float(flow_iat_max * 1_000_000),
                 'Fwd Header Length': int(fwd_header_len),
                 'Bwd Header Length': int(bwd_header_len),
                 'Packet Length Mean': float(pkt_len_mean),
@@ -256,6 +258,13 @@ class TrafficSniffer:
                     rev_key = (ip_dst, dport, ip_src, sport, proto)
                     
                     pkt_len = len(pkt)
+                    ip_header_len = int(getattr(pkt[IP], 'ihl', 5) or 5) * 4
+                    if TCP in pkt:
+                        transport_header_len = int(getattr(pkt[TCP], 'dataofs', 5) or 5) * 4
+                    elif UDP in pkt:
+                        transport_header_len = 8
+                    else:
+                        transport_header_len = 0
                     curr_time = time.time()
                     
                     with self.lock:
@@ -273,6 +282,7 @@ class TrafficSniffer:
                         flow.append({
                             'time': curr_time,
                             'len': pkt_len,
+                            'header_len': ip_header_len + transport_header_len,
                             'is_fwd': is_fwd
                         })
                         
@@ -292,7 +302,11 @@ class TrafficSniffer:
                                 self.flows.pop(0)
 
             # Start Scapy sniff (sniffs TCP/UDP traffic)
-            sniff(filter="ip", prn=packet_callback, store=0, stop_filter=lambda x: not self.is_running)
+            while self.is_running:
+                # A timeout lets us finalize quiet flows even when no later
+                # packet arrives to trigger their completion callback.
+                sniff(filter="ip", prn=packet_callback, store=0, timeout=1)
+                self._flush_stale_flows()
             
         except Exception as e:
             print(f"Scapy sniffing encountered error: {e}")
@@ -300,6 +314,17 @@ class TrafficSniffer:
             print("Switching to Traffic Simulator fallback...")
             self.fallback_mode = True
             self._run_simulator()
+
+    def _flush_stale_flows(self):
+        now = time.time()
+        with self.lock:
+            stale = [key for key, packets in self.flow_buffer.items()
+                     if packets and now - packets[-1]['time'] >= 2.0]
+            for key in stale:
+                packets = self.flow_buffer.pop(key)
+                self.flows.append(self._compile_flow_features(key, packets))
+            if len(self.flows) > 500:
+                self.flows = self.flows[-500:]
             
     def _compile_flow_features(self, flow_key, packet_list):
         """
@@ -337,9 +362,8 @@ class TrafficSniffer:
         flow_iat_mean = np.mean(iats)
         flow_iat_max = np.max(iats)
         
-        # Scapy packet default headers are roughly 20 bytes
-        fwd_header_len = tot_fwd * 20
-        bwd_header_len = tot_bwd * 20
+        fwd_header_len = sum(p.get('header_len', 40) for p in fwd_packets)
+        bwd_header_len = sum(p.get('header_len', 40) for p in bwd_packets)
         
         all_lens = fwd_lens + bwd_lens
         pkt_len_mean = np.mean(all_lens)
@@ -351,7 +375,8 @@ class TrafficSniffer:
             'Destination IP': dst_ip,
             'Protocol': proto,
             'Destination Port': int(dport),
-            'Flow Duration': float(duration),
+            # Match CICFlowMeter's microsecond units used during model training.
+            'Flow Duration': float(duration * 1_000_000),
             'Total Fwd Packets': int(tot_fwd),
             'Total Backward Packets': int(tot_bwd),
             'Total Length of Fwd Packets': float(tot_len_fwd),
@@ -364,8 +389,8 @@ class TrafficSniffer:
             'Bwd Packet Length Mean': float(bwd_len_mean),
             'Flow Bytes/s': float(flow_bytes_sec),
             'Flow Packets/s': float(flow_pkts_sec),
-            'Flow IAT Mean': float(flow_iat_mean),
-            'Flow IAT Max': float(flow_iat_max),
+            'Flow IAT Mean': float(flow_iat_mean * 1_000_000),
+            'Flow IAT Max': float(flow_iat_max * 1_000_000),
             'Fwd Header Length': int(fwd_header_len),
             'Bwd Header Length': int(bwd_header_len),
             'Packet Length Mean': float(pkt_len_mean),

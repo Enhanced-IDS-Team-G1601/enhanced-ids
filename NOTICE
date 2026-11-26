@@ -1,0 +1,18 @@
+Enhanced IDS project attribution and scope
+
+This project is based on XAI-IDS by Saketh Parimi:
+https://github.com/ParimiSaketh/XAI-IDS
+
+The upstream project is distributed under the MIT License. Its copyright and
+permission notice are retained in the LICENSE file. The MIT terms apply to the
+project as distributed, including modifications, subject to that notice.
+
+Project-specific research extensions focus on:
+
+1. SHAP explainability and validation of feature contributions.
+2. Detection evaluation for attack families held out from supervised training.
+3. Controlled robustness evaluation under changes to traffic features.
+
+These extensions are research contributions by the Enhanced IDS project team.
+They do not imply endorsement by the upstream author. Dataset and third-party
+library terms remain governed by their respective owners and licenses.

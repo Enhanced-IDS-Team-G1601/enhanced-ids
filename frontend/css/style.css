@@ -1836,7 +1836,8 @@ td {
 
     .dashboard-grid:has(> .framework-card[hidden]) {
         grid-template-areas:
-            "threat alerts"
+            "threat framework"
+            "alerts framework"
             "traffic traffic";
     }
 
@@ -1955,6 +1956,7 @@ td {
         grid-template-areas:
             "threat"
             "alerts"
+            "framework"
             "traffic";
     }
 

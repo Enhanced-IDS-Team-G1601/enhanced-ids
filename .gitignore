@@ -1,0 +1,32 @@
+# Local credentials and secrets
+.env
+.env.*
+!.env.example
+
+# Python environments, caches, and generated files
+.venv/
+.venv-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.log
+*.tmp
+.pip-tmp/
+
+# Downloaded datasets and generated evaluation output
+datasets/
+data/datasets/
+data/research_results/
+data/model_backups/
+
+# Packaging and OS files
+build/
+dist/
+*.egg-info/
+.DS_Store
+Thumbs.db

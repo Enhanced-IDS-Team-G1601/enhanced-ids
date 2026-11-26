@@ -141,6 +141,9 @@ function applyRoleUI() {
     document.querySelectorAll('[data-admin-only="true"]').forEach(el => {
         el.hidden = currentRole !== 'admin';
     });
+    document.querySelectorAll('[data-user-only="true"]').forEach(el => {
+        el.hidden = currentRole !== 'user';
+    });
 }
 
 async function signIn(event) {

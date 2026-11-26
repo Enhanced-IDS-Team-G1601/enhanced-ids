@@ -20,6 +20,7 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/frontend/css/style.css">
     <link rel="stylesheet" href="/frontend/css/explainability.css">
+    <link rel="stylesheet" href="/frontend/css/user-xai.css">
     <link rel="stylesheet" href="/frontend/css/loafo.css">
 </head>
 <body>
@@ -154,7 +155,6 @@
                             </div>
                         </div>
                     </section>
-                    
                     <div class="dashboard-grid">
                         <div class="card padding-lg relative dash-card threat-card">
                             <div class="card-header">
@@ -185,6 +185,25 @@
                                 </div>
                             </div>
                         </div>
+
+                        <section class="user-dashboard-xai card padding-md" data-user-only="true" aria-labelledby="dashboard-xai-title">
+                        <div class="user-dashboard-xai-main">
+                            <div class="user-dashboard-xai-icon"><i class="fa-solid fa-lightbulb"></i></div>
+                            <div class="user-dashboard-xai-copy">
+                                <div class="user-dashboard-xai-heading"><h2 id="dashboard-xai-title">Understanding Our AI (XAI)</h2><span class="user-dashboard-xai-tag"><i class="fa-solid fa-tree"></i> Random Forest + Isolation Forest</span></div>
+                                <p class="user-dashboard-xai-lead">Our IDS summarizes each network flow into measurable features, then checks it with two complementary models.</p>
+                                <div class="user-dashboard-xai-points">
+                                    <article><h3><i class="fa-solid fa-tree"></i> Random Forest</h3><p>Classifies traffic into learned categories using patterns from CICIDS2017.</p></article>
+                                    <article><h3><i class="fa-solid fa-chart-line"></i> Isolation Forest</h3><p>Learns benign traffic patterns and flags flows that look unusual. An anomaly is not an attack label.</p></article>
+                                    <article><h3><i class="fa-solid fa-lightbulb"></i> SHAP explanation</h3><p>Shows which features support or oppose the Random Forest predicted class.</p></article>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="user-dashboard-xai-flow" aria-label="Network Traffic, Feature Extraction, Machine Learning Model, Prediction, Explanation">
+                            <span><i class="fa-solid fa-network-wired"></i> Network Traffic</span><b aria-hidden="true">→</b><span><i class="fa-solid fa-list-check"></i> Feature Extraction</span><b aria-hidden="true">→</b><span><i class="fa-solid fa-microchip"></i> ML Model</span><b aria-hidden="true">→</b><span><i class="fa-solid fa-bullseye"></i> Prediction</span><b aria-hidden="true">→</b><span><i class="fa-solid fa-chart-column"></i> Explanation</span>
+                        </div>
+                        <details class="user-dashboard-xai-details"><summary>Learn How AI Makes Decisions</summary><p>SHAP compares a flow with representative background examples and estimates how each feature shifts the Random Forest output toward or away from its predicted class. These values describe model influence, not causes or proof of malicious activity. Isolation Forest provides a separate unusual-traffic signal.</p></details>
+                    </section>
 
                         <div class="card padding-lg flex-col dash-card alerts-card">
                             <div class="card-header border-bottom">
@@ -410,7 +429,6 @@
                         <div id="model-loafo-results" aria-live="polite"><p class="text-muted">Loading saved unseen-attack results…</p></div>
                     </div>
                 </div>
-
                 <div class="tab-view explainability-page" id="tab-explainability" data-admin-only="true">
                     <section class="explain-hero card padding-lg">
                         <div class="explain-hero-copy">
@@ -439,7 +457,7 @@
                     <section class="explain-card card padding-lg" aria-labelledby="local-shap-heading">
                         <div class="explain-section-heading explain-local-heading">
                             <div><span class="explain-eyebrow">LOCAL VIEW</span><h3 id="local-shap-heading">Explain a selected flow</h3><p class="explain-intro">Run a flow through Manual Analyzer to populate its predicted class, confidence, signed contributions, and feature ablation comparison.</p></div>
-                            <button class="btn btn-secondary" onclick="switchTab('manual')">Open Manual Analyzer</button>
+                            <button class="btn btn-primary" onclick="switchTab('manual')">Open Manual Analyzer</button>
                         </div>
                         <div id="local-shap-status" class="explain-status explain-local-status" role="status" aria-live="polite">No flow has been analyzed yet. Open Manual Analyzer and classify a flow first.</div>
                         <div id="local-shap-results" class="explain-results">
