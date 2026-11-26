@@ -1,5 +1,8 @@
 # Enhanced IDS
 
+🌐 **Live Demo:** [Enhanced IDS – Live Dashboard](https://enhanced-ids.onrender.com)
+
+An explainable intrusion detection system for network security research.
 An explainable intrusion detection system for network security research. Enhanced IDS combines machine-learning-based attack classification, anomaly detection, model explainability, network traffic analysis, and unseen-attack evaluation in a local web-based dashboard.
 
 The system uses a Random Forest classifier to classify network traffic and an Isolation Forest to flag anomalous traffic. SHAP-based explainability helps users understand the model's predictions.
