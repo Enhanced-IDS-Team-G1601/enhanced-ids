@@ -1,33 +1,74 @@
-# XAI-IDS
+# Enhanced IDS
 
-A local, browser-based intrusion detection research prototype. A FastAPI service evaluates network-flow features with a Random Forest classifier and an Isolation Forest anomaly detector. The dashboard supports flow analysis, traffic monitoring, SHAP explanations for Random Forest predictions, and held-out attack-family experiments.
+An explainable intrusion detection system for network security research. Enhanced IDS combines machine-learning-based attack classification, anomaly detection, model explainability, network traffic analysis, and unseen-attack evaluation in a local web-based dashboard.
 
-Random Forest classifies known traffic labels. Isolation Forest flags unusual traffic; an anomaly is not confirmation of an attack. The models use scikit-learn on the CPU; GPU acceleration is not configured.
+The system uses a Random Forest classifier to classify network traffic and an Isolation Forest to flag anomalous traffic. SHAP-based explainability helps users understand the model's predictions.
+
+> An anomaly is not necessarily an attack. Isolation Forest identifies unusual behavior, while the Random Forest performs attack classification.
 
 ## Features
 
 - User and Administrator roles with protected backend routes.
-- Single-flow and CSV analysis, traffic simulator, and optional Scapy capture.
-- Administrator tools for model metrics, explainability, robustness checks, and unseen-family evaluation.
-- Leave-One-Attack-Family-Out (LOAFO) experiments for CICIDS2017 and NSL-KDD, plus labeled CSV evaluation.
+- Single-flow and CSV-based traffic analysis.
+- Traffic simulation and optional live packet capture using Scapy.
+- Random Forest-based intrusion detection.
+- Isolation Forest-based anomaly detection.
+- SHAP-based explainability for model predictions.
+- Model evaluation and performance metrics.
+- Adversarial robustness testing.
+- Unseen attack-family evaluation.
+- Leave-One-Attack-Family-Out (LOAFO) experiments for CICIDS2017 and NSL-KDD.
+- Research evaluation tools and analysis.
+
+## Project Overview
+
+Enhanced IDS explores machine-learning approaches for identifying malicious network traffic while improving the interpretability of intrusion detection predictions.
+
+The current application includes:
+
+- **Random Forest:** Classifies network traffic based on learned patterns.
+- **Isolation Forest:** Detects unusual traffic patterns using anomaly detection.
+- **SHAP:** Helps explain the contribution of features to model predictions.
+- **Unseen Attack Evaluation:** Evaluates detection performance on attack families excluded from training.
+- **Adversarial Testing:** Investigates the robustness of the detection models.
+
+The project builds upon an existing intrusion detection project and extends it with additional detection, evaluation, explainability, and research functionalities.
+
+## Datasets
+
+The project supports experiments and evaluation using:
+
+- CICIDS2017
+- NSL-KDD
+
+Datasets are not included in the repository. Users must configure their local dataset paths where required.
 
 ## Requirements
 
-- CPython 3.12 (see `.python-version`).
-- Windows, macOS, or Linux. Live packet capture depends on Scapy and operating-system permissions; the simulator is available as a fallback.
+- Python 3.12
+- Windows, macOS, or Linux
+- CPU-based model execution
 
-## Run the dashboard
+Live packet capture depends on Scapy and operating-system permissions. Traffic simulation can be used as an alternative.
 
-From the project root, create local credentials and start the app:
+## Run the Dashboard
+
+From the project root:
 
 ```powershell
 python .\scripts\init_secrets.py
 python .\run.py
 ```
 
-Open <http://127.0.0.1:8000>. The launcher creates or reuses `.venv-stable`, installs `requirements.txt`, and starts the server. It does not train or replace saved models at startup. Keep `.env` private; `.env.example` documents the available settings.
+Open:
 
-For manual setup, create a Python 3.12 environment, install the requirements, initialize `.env`, then start Uvicorn:
+http://127.0.0.1:8000
+
+The launcher creates or reuses `.venv-stable`, installs the required dependencies, and starts the server. It does not train or replace saved models at startup.
+
+Keep `.env` private. `.env.example` documents the available settings.
+
+### Manual Setup
 
 ```powershell
 py -3.12 -m venv .venv
@@ -37,17 +78,43 @@ python .\scripts\init_secrets.py
 python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-## Data
+## Dataset Configuration
 
-The CICIDS2017 loader uses `IDS_DATA_PATH`; by default it looks for `datasets.zip` in the user's Downloads folder. Set the variable in `.env` to a ZIP archive or extracted dataset directory. The model expects the fixed 20 numeric flow features and a `Label` column.
+### CICIDS2017
 
-NSL-KDD experiments use `KDDTrain+.txt` and `KDDTest+.txt`. The default location is `Downloads/datasets 2/datasets/NSL-KDD`; override it with `IDS_NSL_KDD_TRAIN_PATH` and `IDS_NSL_KDD_TEST_PATH`.
+The CICIDS2017 loader uses `IDS_DATA_PATH`.
 
-LOAFO excludes each held-out attack family from that fold's training and threshold calibration. CICIDS2017 and NSL-KDD are processed separately. Research evaluations are CPU-intensive and do not overwrite production model artifacts. Saved LOAFO history and model backups are local generated data.
+By default, it looks for `datasets.zip` in the user's Downloads directory. The environment variable can be configured in `.env` to point to a ZIP archive or an extracted dataset directory.
 
-## Tests
+The model expects the required numeric network-flow features and a `Label` column.
 
-Run the unit and API tests:
+### NSL-KDD
+
+NSL-KDD experiments use:
+
+- `KDDTrain+.txt`
+- `KDDTest+.txt`
+
+The default location is:
+
+`Downloads/datasets 2/datasets/NSL-KDD`
+
+The dataset paths can be overridden using:
+
+- `IDS_NSL_KDD_TRAIN_PATH`
+- `IDS_NSL_KDD_TEST_PATH`
+
+## Research Evaluation
+
+Leave-One-Attack-Family-Out (LOAFO) evaluation excludes the selected attack family from the training and threshold-calibration data for that evaluation fold.
+
+CICIDS2017 and NSL-KDD are processed separately.
+
+Research evaluations are CPU-intensive and do not overwrite the production model artifacts. Research outputs and evaluation history are generated locally.
+
+## Testing
+
+Run the tests using:
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -55,17 +122,25 @@ python -m unittest discover -s tests -v
 
 The tests use synthetic fixtures and do not require the full CICIDS2017 or NSL-KDD datasets.
 
-## Project layout
+## Project Structure
 
 ```text
-backend/      FastAPI routes, authentication, model, data, and evaluation logic
-frontend/     HTML, CSS, and JavaScript dashboard
-data/         Sample CSV and saved production model artifacts
-scripts/      Credential setup, project export, and research utilities
-tests/        Unit and API tests
-run.py        Environment setup and local server launcher
-requirements.txt
-.env.example
+backend/        FastAPI routes, authentication, models, data and evaluation logic
+frontend/       HTML, CSS and JavaScript dashboard
+data/           Sample data and saved model artifacts
+scripts/        Credential setup, export and research utilities
+tests/          Unit and API tests
+preprocessing/   Dataset preprocessing utilities
+experiments/    Research and experimental scripts
+run.py          Environment setup and local server launcher
+requirements.txt Python dependencies
+.env.example    Example environment configuration
 ```
 
-The project is intended for education and research, not as a production security appliance. See [LICENSE](LICENSE).
+## Disclaimer
+
+This project is intended for educational and research purposes. It is not intended to replace a production-grade intrusion detection or network security system.
+
+## Credits and Attribution
+
+This project builds upon an existing intrusion detection system project. Credit and attribution to the original project and its author are retained in the project's license and relevant documentation.

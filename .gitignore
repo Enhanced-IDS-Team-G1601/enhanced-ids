@@ -3,11 +3,18 @@
 .env.*
 !.env.example
 
-# Python environments, caches, and generated files
+# Python environments
+venv/
 .venv/
 .venv-*/
+.pyvenv/
+.pip-tmp/
+
+# Python cache and generated files
 __pycache__/
+**/__pycache__/
 *.py[cod]
+*.pyc
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -15,18 +22,50 @@ __pycache__/
 .coverage.*
 htmlcov/
 *.log
-*.tmp
-.pip-tmp/
+*.tmp/
 
-# Downloaded datasets and generated evaluation output
+# Jupyter
+.ipynb_checkpoints/
+
+# Downloaded datasets and dataset archives
 datasets/
+Datasets.zip
+*.zip
 data/datasets/
+*.npz
+
+# Generated evaluation and research output
 data/research_results/
 data/model_backups/
+results/
+**/evaluation_results/
+**/training_results/
+**/prepared_data/
+**/normalized_data/
 
-# Packaging and OS files
+# Trained models and checkpoints
+*.pth
+*.pt
+*.h5
+*.keras
+*.pkl
+saved_models/
+**/saved_models/
+
+# Temporary databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Packaging
 build/
 dist/
 *.egg-info/
+
+# Temporary Office files
+~$*
+
+# Editor and operating system files
+.vscode/
 .DS_Store
 Thumbs.db
